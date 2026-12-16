@@ -1,0 +1,1675 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>総社市マップ</title>
+
+  <link rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: sans-serif;
+      background: #f5f7fa;
+    }
+
+    header {
+      min-height: 55px;
+      padding: 8px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: white;
+      border-bottom: 1px solid #ddd;
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    #languageSelect {
+      padding: 9px 12px;
+      border: 1px solid #ccc;
+      border-radius: 7px;
+      background: white;
+      font-size: 14px;
+      cursor: pointer;
+      max-width: 180px;
+    }
+
+    #main {
+      display: flex;
+      height: calc(100vh - 55px);
+      padding: 12px;
+      gap: 12px;
+    }
+
+    #mapArea {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #searchArea {
+      display: flex;
+      gap: 8px;
+    }
+
+    #searchInput {
+      flex: 1;
+      min-width: 0;
+      padding: 11px;
+      font-size: 15px;
+      border: 1px solid #ccc;
+      border-radius: 7px;
+    }
+
+    button {
+      border: none;
+      border-radius: 7px;
+      padding: 10px 16px;
+      background: #2878d0;
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #1765b8;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    #resetButton,
+    #closeButton {
+      background: #777;
+    }
+
+    #status {
+      font-size: 13px;
+      color: #555;
+      min-height: 17px;
+    }
+
+    #map {
+      flex: 1;
+      min-height: 300px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #ddd;
+    }
+
+    #detailPanel {
+      width: 310px;
+      flex-shrink: 0;
+      background: white;
+      border-radius: 10px;
+      padding: 18px;
+      overflow-y: auto;
+      display: none;
+      border: 1px solid #ddd;
+    }
+
+    #detailPanel h2 {
+      margin-top: 0;
+      font-size: 21px;
+    }
+
+    #detailPanel p {
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+
+    #detailOriginal {
+      font-size: 13px;
+      color: #777;
+      margin-top: -12px;
+    }
+
+    #detailPhoto {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      border-radius: 8px;
+      display: none;
+      margin: 12px 0;
+    }
+
+    .detailLabel {
+      font-weight: bold;
+      color: #333;
+    }
+
+    #walkBox {
+      background: #eef6ff;
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 15px;
+    }
+
+    #detailWalkTime {
+      font-size: 20px;
+      font-weight: bold;
+      color: #1765b8;
+      margin-top: 8px;
+    }
+
+    #walkDistance {
+      font-size: 12px;
+      color: #666;
+    }
+
+    #routeInfo {
+      margin-top: 10px;
+      padding: 12px;
+      background: white;
+      border-radius: 8px;
+      line-height: 1.7;
+    }
+
+    #routeStatus {
+      color: #1765b8;
+      font-size: 13px;
+    }
+
+    #routeDistance {
+      font-weight: bold;
+      font-size: 19px;
+    }
+
+    #routeDuration {
+      font-size: 15px;
+    }
+
+    #showRouteButton {
+      display: none;
+      width: 100%;
+      margin-top: 10px;
+      background: #2878d0;
+      font-weight: bold;
+    }
+
+    .place-pin {
+      background: transparent;
+      border: none;
+    }
+
+    .place-pin svg {
+      display: block;
+      width: 24px;
+      height: 32px;
+      filter: drop-shadow(0 2px 2px rgba(0,0,0,0.25));
+    }
+
+    .current-location {
+      width: 18px;
+      height: 18px;
+      background: #2878ff;
+      border: 3px solid white;
+      border-radius: 50%;
+      box-shadow: 0 0 5px rgba(0,0,0,0.4);
+    }
+
+    #closeButton {
+      width: 100%;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 700px) {
+      header {
+        font-size: 17px;
+        flex-wrap: wrap;
+      }
+
+      #main {
+        flex-direction: column;
+        height: auto;
+        min-height: calc(100vh - 55px);
+      }
+
+      #mapArea {
+        flex: none;
+        height: 65vh;
+      }
+
+      #detailPanel {
+        width: 100%;
+        min-height: 200px;
+      }
+
+      #searchArea {
+        flex-wrap: wrap;
+      }
+
+      #searchInput {
+        flex-basis: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <span id="appTitle">総社市マップ</span>
+
+  <select id="languageSelect" onchange="changeLanguage()">
+    <option value="ja">🇯🇵 日本語</option>
+    <option value="en">🇺🇸 English</option>
+    <option value="zh-CN">🇨🇳 中文（简体）</option>
+    <option value="ko">🇰🇷 한국어</option>
+    <option value="zh-TW">🇹🇼 中文（繁體）</option>
+    <option value="fr">🇫🇷 Français</option>
+    <option value="es">🇪🇸 Español</option>
+  </select>
+</header>
+
+<div id="main">
+
+  <div id="mapArea">
+
+    <div id="searchArea">
+      <input
+        id="searchInput"
+        type="text"
+        placeholder="場所名・ジャンルで検索"
+      >
+
+      <button id="searchButton" onclick="searchPlaces()">
+        検索
+      </button>
+
+      <button id="resetButton" onclick="resetMap()">
+        検索解除
+      </button>
+    </div>
+
+    <div id="status">データを読み込んでいます...</div>
+
+    <div id="map"></div>
+
+  </div>
+
+  <div id="detailPanel">
+
+    <h2 id="detailName"></h2>
+
+    <p id="detailOriginal"></p>
+
+    <p>
+      <span class="detailLabel" id="labelGenre">ジャンル：</span>
+      <span id="detailGenre"></span>
+    </p>
+
+    <p>
+      <span class="detailLabel" id="labelComment">紹介：</span>
+      <span id="detailComment"></span>
+    </p>
+
+    <img id="detailPhoto" alt="">
+
+    <p>
+      <span class="detailLabel" id="labelToilet">トイレ：</span>
+      <span id="detailToilet"></span>
+    </p>
+
+    <p>
+      <span class="detailLabel" id="labelHours">営業時間：</span>
+      <span id="detailHours"></span>
+    </p>
+
+    <div id="walkBox">
+
+      <div class="detailLabel" id="labelWalking">
+        現在地からの徒歩ルート
+      </div>
+
+      <div id="detailWalkTime">現在地を取得中...</div>
+
+      <div id="walkDistance"></div>
+
+      <div id="routeInfo">
+
+        <div id="routeStatus">
+          目的地を選択してください
+        </div>
+
+        <div id="routeDistance"></div>
+
+        <div id="routeDuration"></div>
+
+        <button
+          id="showRouteButton"
+          onclick="showRoute()">
+          ルートを表示
+        </button>
+
+      </div>
+
+    </div>
+
+    <button id="closeButton" onclick="closeDetail()">
+      閉じる
+    </button>
+
+  </div>
+
+</div>
+
+<script>
+
+/* ==================================
+   多言語辞書
+================================== */
+
+const translations = {
+
+  ja: {
+    title: "総社市マップ",
+    searchPlaceholder: "場所名・ジャンルで検索",
+    search: "検索",
+    reset: "検索解除",
+    loading: "データを読み込んでいます...",
+    loaded: "件の場所を読み込みました",
+    noResults: "該当する場所は見つかりませんでした",
+    enterKeyword: "検索する言葉を入力してください",
+    results: "件の検索結果",
+    genre: "ジャンル：",
+    comment: "紹介：",
+    toilet: "トイレ：",
+    hours: "営業時間：",
+    walking: "現在地からの徒歩ルート",
+    gettingGPS: "現在地を取得中...",
+    selectDestination: "目的地を選択してください",
+    close: "閉じる",
+    walkSearching: "徒歩ルートを検索しています...",
+    routeFound: "ルートが見つかりました",
+    routeFailed: "ルートを取得できませんでした",
+    routeMissing: "この場所までのルートが見つかりません",
+    showRoute: "ルートを表示",
+    distance: "距離：約",
+    km: "km",
+    walkTime: "徒歩時間：約",
+    minutes: "分",
+    straight: "直線距離 約",
+    approximate: "（概算）",
+    roadDistance: "道路に沿った距離：約",
+    nearby: "現在地のすぐ近くです",
+    gpsDenied: "位置情報の利用が許可されていません",
+    gpsUnavailable: "現在地を取得できません",
+    gpsTimeout: "GPSの取得がタイムアウトしました",
+    gpsUnsupported: "このブラウザではGPSを利用できません",
+    gpsFailed: "GPSを取得できませんでした",
+    readFailed: "データの読み込みに失敗しました：",
+    original: "日本語名："
+  },
+
+  en: {
+    title: "Soja City Map",
+    searchPlaceholder: "Search by name or category",
+    search: "Search",
+    reset: "Reset",
+    loading: "Loading data...",
+    loaded: " places loaded",
+    noResults: "No matching places found",
+    enterKeyword: "Please enter a search term",
+    results: " search results",
+    genre: "Category: ",
+    comment: "Description: ",
+    toilet: "Restroom: ",
+    hours: "Business hours: ",
+    walking: "Walking route from current location",
+    gettingGPS: "Getting current location...",
+    selectDestination: "Please select a destination",
+    close: "Close",
+    walkSearching: "Searching for walking route...",
+    routeFound: "Route found",
+    routeFailed: "Could not retrieve route",
+    routeMissing: "No route found to this location",
+    showRoute: "Show route",
+    distance: "Distance: ",
+    km: " km",
+    walkTime: "Walking time: ",
+    minutes: " min",
+    straight: "Straight-line distance: ",
+    approximate: " (estimated)",
+    roadDistance: "Road distance: ",
+    nearby: "This place is very close",
+    gpsDenied: "Location permission was denied",
+    gpsUnavailable: "Could not determine your location",
+    gpsTimeout: "Location request timed out",
+    gpsUnsupported: "GPS is not supported by this browser",
+    gpsFailed: "Could not get your location",
+    readFailed: "Failed to load data: ",
+    original: "Japanese name: "
+  },
+
+  "zh-CN": {
+    title: "总社市地图",
+    searchPlaceholder: "按地点名称或类别搜索",
+    search: "搜索",
+    reset: "清除搜索",
+    loading: "正在加载数据...",
+    loaded: "个地点已加载",
+    noResults: "未找到相关地点",
+    enterKeyword: "请输入搜索内容",
+    results: "个搜索结果",
+    genre: "类别：",
+    comment: "介绍：",
+    toilet: "卫生间：",
+    hours: "营业时间：",
+    walking: "从当前位置出发的步行路线",
+    gettingGPS: "正在获取当前位置...",
+    selectDestination: "请选择目的地",
+    close: "关闭",
+    walkSearching: "正在搜索步行路线...",
+    routeFound: "已找到路线",
+    routeFailed: "无法获取路线",
+    routeMissing: "找不到前往该地点的路线",
+    showRoute: "显示路线",
+    distance: "距离：约",
+    km: "公里",
+    walkTime: "步行时间：约",
+    minutes: "分钟",
+    straight: "直线距离：约",
+    approximate: "（估算）",
+    roadDistance: "道路距离：约",
+    nearby: "就在当前位置附近",
+    gpsDenied: "未获得位置权限",
+    gpsUnavailable: "无法获取当前位置",
+    gpsTimeout: "获取位置超时",
+    gpsUnsupported: "此浏览器不支持GPS",
+    gpsFailed: "无法获取GPS位置",
+    readFailed: "数据加载失败：",
+    original: "日语名称："
+  },
+
+  ko: {
+    title: "소자시 지도",
+    searchPlaceholder: "장소 이름 또는 카테고리 검색",
+    search: "검색",
+    reset: "검색 초기화",
+    loading: "데이터를 불러오는 중...",
+    loaded: "개의 장소를 불러왔습니다",
+    noResults: "검색 결과가 없습니다",
+    enterKeyword: "검색어를 입력해 주세요",
+    results: "개의 검색 결과",
+    genre: "분류: ",
+    comment: "소개: ",
+    toilet: "화장실: ",
+    hours: "영업시간: ",
+    walking: "현재 위치에서 도보 경로",
+    gettingGPS: "현재 위치를 확인하는 중...",
+    selectDestination: "목적지를 선택해 주세요",
+    close: "닫기",
+    walkSearching: "도보 경로 검색 중...",
+    routeFound: "경로를 찾았습니다",
+    routeFailed: "경로를 가져오지 못했습니다",
+    routeMissing: "이 장소까지의 경로를 찾을 수 없습니다",
+    showRoute: "경로 표시",
+    distance: "거리: 약 ",
+    km: "km",
+    walkTime: "도보 시간: 약 ",
+    minutes: "분",
+    straight: "직선거리 약 ",
+    approximate: " (예상)",
+    roadDistance: "도로 거리: 약 ",
+    nearby: "현재 위치와 매우 가깝습니다",
+    gpsDenied: "위치 정보 사용이 허용되지 않았습니다",
+    gpsUnavailable: "현재 위치를 가져올 수 없습니다",
+    gpsTimeout: "GPS 요청 시간이 초과되었습니다",
+    gpsUnsupported: "이 브라우저는 GPS를 지원하지 않습니다",
+    gpsFailed: "GPS를 가져오지 못했습니다",
+    readFailed: "데이터를 불러오지 못했습니다: ",
+    original: "일본어 이름: "
+  },
+
+  "zh-TW": {
+    title: "總社市地圖",
+    searchPlaceholder: "依地點名稱或類別搜尋",
+    search: "搜尋",
+    reset: "清除搜尋",
+    loading: "正在載入資料...",
+    loaded: "個地點已載入",
+    noResults: "找不到相關地點",
+    enterKeyword: "請輸入搜尋內容",
+    results: "個搜尋結果",
+    genre: "類別：",
+    comment: "介紹：",
+    toilet: "洗手間：",
+    hours: "營業時間：",
+    walking: "從目前位置出發的步行路線",
+    gettingGPS: "正在取得目前位置...",
+    selectDestination: "請選擇目的地",
+    close: "關閉",
+    walkSearching: "正在搜尋步行路線...",
+    routeFound: "已找到路線",
+    routeFailed: "無法取得路線",
+    routeMissing: "找不到前往該地點的路線",
+    showRoute: "顯示路線",
+    distance: "距離：約",
+    km: "公里",
+    walkTime: "步行時間：約",
+    minutes: "分鐘",
+    straight: "直線距離：約",
+    approximate: "（估算）",
+    roadDistance: "道路距離：約",
+    nearby: "就在目前位置附近",
+    gpsDenied: "未取得位置權限",
+    gpsUnavailable: "無法取得目前位置",
+    gpsTimeout: "取得位置逾時",
+    gpsUnsupported: "此瀏覽器不支援GPS",
+    gpsFailed: "無法取得GPS位置",
+    readFailed: "資料載入失敗：",
+    original: "日文名稱："
+  },
+
+  fr: {
+    title: "Carte de la ville de Soja",
+    searchPlaceholder: "Rechercher un lieu ou une catégorie",
+    search: "Rechercher",
+    reset: "Réinitialiser",
+    loading: "Chargement des données...",
+    loaded: " lieux chargés",
+    noResults: "Aucun lieu correspondant trouvé",
+    enterKeyword: "Veuillez saisir un terme de recherche",
+    results: " résultats",
+    genre: "Catégorie : ",
+    comment: "Description : ",
+    toilet: "Toilettes : ",
+    hours: "Horaires : ",
+    walking: "Itinéraire à pied depuis votre position",
+    gettingGPS: "Localisation en cours...",
+    selectDestination: "Veuillez choisir une destination",
+    close: "Fermer",
+    walkSearching: "Recherche de l'itinéraire à pied...",
+    routeFound: "Itinéraire trouvé",
+    routeFailed: "Impossible d'obtenir l'itinéraire",
+    routeMissing: "Aucun itinéraire trouvé vers ce lieu",
+    showRoute: "Afficher l'itinéraire",
+    distance: "Distance : environ ",
+    km: " km",
+    walkTime: "Temps de marche : environ ",
+    minutes: " min",
+    straight: "Distance à vol d'oiseau : ",
+    approximate: " (estimation)",
+    roadDistance: "Distance par la route : ",
+    nearby: "Ce lieu est tout proche",
+    gpsDenied: "Autorisation de localisation refusée",
+    gpsUnavailable: "Position actuelle indisponible",
+    gpsTimeout: "Délai de localisation dépassé",
+    gpsUnsupported: "GPS non pris en charge par ce navigateur",
+    gpsFailed: "Impossible d'obtenir la position",
+    readFailed: "Échec du chargement : ",
+    original: "Nom japonais : "
+  },
+
+  es: {
+    title: "Mapa de la ciudad de Soja",
+    searchPlaceholder: "Buscar por nombre o categoría",
+    search: "Buscar",
+    reset: "Restablecer",
+    loading: "Cargando datos...",
+    loaded: " lugares cargados",
+    noResults: "No se encontraron lugares",
+    enterKeyword: "Introduce un término de búsqueda",
+    results: " resultados",
+    genre: "Categoría: ",
+    comment: "Descripción: ",
+    toilet: "Baños: ",
+    hours: "Horario: ",
+    walking: "Ruta a pie desde tu ubicación",
+    gettingGPS: "Obteniendo ubicación actual...",
+    selectDestination: "Selecciona un destino",
+    close: "Cerrar",
+    walkSearching: "Buscando ruta a pie...",
+    routeFound: "Se encontró una ruta",
+    routeFailed: "No se pudo obtener la ruta",
+    routeMissing: "No se encontró una ruta hasta este lugar",
+    showRoute: "Mostrar ruta",
+    distance: "Distancia: aproximadamente ",
+    km: " km",
+    walkTime: "Tiempo a pie: aproximadamente ",
+    minutes: " min",
+    straight: "Distancia en línea recta: ",
+    approximate: " (estimación)",
+    roadDistance: "Distancia por carretera: ",
+    nearby: "Este lugar está muy cerca",
+    gpsDenied: "No se concedió permiso de ubicación",
+    gpsUnavailable: "No se pudo obtener la ubicación",
+    gpsTimeout: "Se agotó el tiempo de espera del GPS",
+    gpsUnsupported: "Este navegador no admite GPS",
+    gpsFailed: "No se pudo obtener la ubicación GPS",
+    readFailed: "Error al cargar los datos: ",
+    original: "Nombre en japonés: "
+  }
+
+};
+
+
+/* ==================================
+   現在の言語
+================================== */
+
+let currentLanguage = "ja";
+
+function tr(key) {
+  return translations[currentLanguage][key] ||
+         translations.ja[key] ||
+         key;
+}
+
+
+/* ==================================
+   地図初期設定
+================================== */
+
+const map = L.map("map").setView(
+  [34.675, 133.746],
+  13
+);
+
+L.tileLayer(
+  "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {
+    attribution: '&copy; OpenStreetMap contributors'
+  }
+).addTo(map);
+
+
+/* ==================================
+   レイヤー
+================================== */
+
+const nearbyMarkerGroup = L.layerGroup().addTo(map);
+const searchMarkerGroup = L.layerGroup().addTo(map);
+const routeLayer = L.layerGroup().addTo(map);
+
+
+/* ==================================
+   変数
+================================== */
+
+let allPlaces = [];
+
+let currentLocationMarker = null;
+let currentLocationCircle = null;
+
+let lastPosition = null;
+
+let hasSetCurrentLocation = false;
+let selectedPlace = null;
+let isSearching = false;
+
+let routeRequestId = 0;
+let routeRequestPendingForGPS = false;
+
+// 検索したルートの座標を一時保存
+let pendingRouteCoordinates = null;
+
+// 古いデータ取得を無効にする番号
+let dataRequestId = 0;
+
+
+/* ==================================
+   青いピン
+================================== */
+
+const bluePinIcon = L.divIcon({
+
+  className: "place-pin",
+
+  html: `
+    <svg viewBox="0 0 40 52"
+      xmlns="http://www.w3.org/2000/svg">
+
+      <path
+        d="M20 1 C9 1 1 9 1 20
+        C1 34 20 51 20 51
+        C20 51 39 34 39 20
+        C39 9 31 1 20 1Z"
+        fill="#2878d0"
+        stroke="white"
+        stroke-width="2"
+      />
+
+      <circle cx="20" cy="19" r="7" fill="white"/>
+
+    </svg>
+  `,
+
+  iconSize: [24, 32],
+  iconAnchor: [12, 32],
+  popupAnchor: [0, -32]
+
+});
+
+
+/* ==================================
+   現在地アイコン
+================================== */
+
+const currentLocationIcon = L.divIcon({
+
+  className: "",
+
+  html: '<div class="current-location"></div>',
+
+  iconSize: [18, 18],
+  iconAnchor: [9, 9]
+
+});
+
+
+/* ==================================
+   画面の翻訳
+================================== */
+
+function updateInterface() {
+
+  document.getElementById("appTitle").textContent =
+    tr("title");
+
+  document.getElementById("searchInput").placeholder =
+    tr("searchPlaceholder");
+
+  document.getElementById("searchButton").textContent =
+    tr("search");
+
+  document.getElementById("resetButton").textContent =
+    tr("reset");
+
+  document.getElementById("labelGenre").textContent =
+    tr("genre");
+
+  document.getElementById("labelComment").textContent =
+    tr("comment");
+
+  document.getElementById("labelToilet").textContent =
+    tr("toilet");
+
+  document.getElementById("labelHours").textContent =
+    tr("hours");
+
+  document.getElementById("labelWalking").textContent =
+    tr("walking");
+
+  document.getElementById("closeButton").textContent =
+    tr("close");
+
+  document.getElementById("showRouteButton").textContent =
+    tr("showRoute");
+
+  if (selectedPlace) {
+    showPlaceDetails(selectedPlace);
+  }
+
+}
+
+
+
+/* ==================================
+   GAS API 接続設定（GitHub Pages用）
+================================== */
+
+// GASをウェブアプリとしてデプロイしたURLをここに設定
+const GAS_API_URL = "ここにGASウェブアプリのURLを貼り付け";
+
+// JSONPでGASから地図データを取得
+// GitHub PagesとGAS間のCORS問題を避けるためのGET通信
+let jsonpRequestNumber = 0;
+
+function fetchMapData(language) {
+  return new Promise(function(resolve, reject) {
+    if (!GAS_API_URL || GAS_API_URL.indexOf("https://") !== 0 ||
+        GAS_API_URL.indexOf("ここに") !== -1) {
+      reject(new Error("GAS_API_URLにウェブアプリのURLを設定してください"));
+      return;
+    }
+
+    const callbackName = "sojaMapCallback" + (++jsonpRequestNumber);
+    const script = document.createElement("script");
+    let finished = false;
+
+    const timeoutId = setTimeout(function() {
+      finish(new Error("GASへの接続がタイムアウトしました"));
+    }, 20000);
+
+    function finish(error, data) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeoutId);
+      delete window[callbackName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+      if (error) reject(error);
+      else resolve(data);
+    }
+
+    window[callbackName] = function(data) {
+      finish(null, data);
+    };
+
+    script.onerror = function() {
+      finish(new Error("GASに接続できませんでした。URLと公開設定を確認してください"));
+    };
+
+    script.src = GAS_API_URL +
+      (GAS_API_URL.indexOf("?") === -1 ? "?" : "&") +
+      "action=getMapData" +
+      "&language=" + encodeURIComponent(language || "ja") +
+      "&callback=" + encodeURIComponent(callbackName);
+
+    document.head.appendChild(script);
+  });
+}
+
+
+/* ==================================
+   言語切り替え
+================================== */
+
+function changeLanguage() {
+
+  currentLanguage =
+    document.getElementById("languageSelect").value;
+
+  updateInterface();
+
+  document.getElementById("status").textContent =
+    tr("loading");
+
+  const requestId = ++dataRequestId;
+
+  fetchMapData(currentLanguage)
+
+    .then(function(data) {
+
+      if (requestId !== dataRequestId) {
+        return;
+      }
+
+      allPlaces = data || [];
+
+      nearbyMarkerGroup.clearLayers();
+      searchMarkerGroup.clearLayers();
+
+      isSearching = false;
+
+      closeDetail();
+
+      document.getElementById("searchInput").value = "";
+
+      document.getElementById("status").textContent =
+        allPlaces.length + tr("loaded");
+
+      updateNearbyPlaces();
+
+    })
+
+    .catch(function(error) {
+
+      if (requestId !== dataRequestId) {
+        return;
+      }
+
+      document.getElementById("status").textContent =
+        tr("readFailed") + error.message;
+
+    });
+
+}
+
+
+/* ==================================
+   データ取得
+================================== */
+
+function loadData() {
+
+  document.getElementById("status").textContent =
+    tr("loading");
+
+  const requestId = ++dataRequestId;
+
+  fetchMapData(currentLanguage)
+
+    .then(function(data) {
+
+      if (requestId !== dataRequestId) {
+        return;
+      }
+
+      allPlaces = data || [];
+
+      document.getElementById("status").textContent =
+        allPlaces.length + tr("loaded");
+
+      updateNearbyPlaces();
+
+    })
+
+    .catch(function(error) {
+
+      if (requestId !== dataRequestId) {
+        return;
+      }
+
+      document.getElementById("status").textContent =
+        tr("readFailed") + error.message;
+
+    });
+
+}
+
+
+/* ==================================
+   ピン作成
+================================== */
+
+function createPlaceMarker(place, group) {
+
+  const marker = L.marker(
+    [place.lat, place.lng],
+    { icon: bluePinIcon }
+  );
+
+  marker.on("click", function() {
+    showPlaceDetails(place);
+  });
+
+  marker.addTo(group);
+
+  return marker;
+
+}
+
+
+/* ==================================
+   近くの場所を表示
+================================== */
+
+function updateNearbyPlaces() {
+
+  nearbyMarkerGroup.clearLayers();
+
+  if (isSearching || !lastPosition) {
+    return;
+  }
+
+  const center = lastPosition.latlng;
+  const accuracy = lastPosition.accuracy;
+
+  allPlaces.forEach(function(place) {
+
+    const placeLatLng = L.latLng(
+      place.lat,
+      place.lng
+    );
+
+    const distance = center.distanceTo(placeLatLng);
+
+    if (distance <= accuracy) {
+      createPlaceMarker(place, nearbyMarkerGroup);
+    }
+
+  });
+
+}
+
+
+/* ==================================
+   検索文字を整える
+================================== */
+
+function normalizeText(text) {
+
+  return String(text || "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\s/g, "");
+
+}
+
+
+/* ==================================
+   検索
+================================== */
+
+function searchPlaces() {
+
+  const input =
+    document.getElementById("searchInput").value.trim();
+
+  if (input === "") {
+
+    document.getElementById("status").textContent =
+      tr("enterKeyword");
+
+    return;
+
+  }
+
+  isSearching = true;
+
+  nearbyMarkerGroup.clearLayers();
+  searchMarkerGroup.clearLayers();
+
+  closeDetail();
+
+  const keyword = normalizeText(input);
+
+  // 場所名とジャンルだけを検索する
+  const results = allPlaces.filter(function(place) {
+
+    const searchTargets = [
+      place.name,
+      place.originalName,
+      place.genre,
+      place.originalGenre
+    ];
+
+    return searchTargets.some(function(value) {
+      return normalizeText(value).includes(keyword);
+    });
+
+  });
+
+  if (results.length === 0) {
+
+    document.getElementById("status").textContent =
+      tr("noResults");
+
+    return;
+
+  }
+
+  const bounds = [];
+
+  results.forEach(function(place) {
+
+    createPlaceMarker(place, searchMarkerGroup);
+
+    bounds.push([
+      place.lat,
+      place.lng
+    ]);
+
+  });
+
+  document.getElementById("status").textContent =
+    results.length + tr("results");
+
+  if (bounds.length === 1) {
+
+    map.setView(bounds[0], 16);
+
+  } else {
+
+    map.fitBounds(bounds, {
+      padding: [40, 40],
+      maxZoom: 16
+    });
+
+  }
+
+}
+
+
+/* ==================================
+   検索解除
+================================== */
+
+function resetMap() {
+
+  isSearching = false;
+
+  searchMarkerGroup.clearLayers();
+
+  closeDetail();
+
+  document.getElementById("searchInput").value = "";
+
+  updateNearbyPlaces();
+
+  document.getElementById("status").textContent =
+    allPlaces.length + tr("loaded");
+
+  if (lastPosition) {
+
+    map.setView(lastPosition.latlng, 16);
+
+  } else {
+
+    map.setView([34.675, 133.746], 13);
+
+  }
+
+}
+
+
+/* ==================================
+   詳細パネル
+================================== */
+
+function showPlaceDetails(place) {
+
+  selectedPlace = place;
+
+  const panel =
+    document.getElementById("detailPanel");
+
+  panel.style.display = "block";
+
+  document.getElementById("detailName").textContent =
+    place.name;
+
+  const originalElement =
+    document.getElementById("detailOriginal");
+
+  if (
+    currentLanguage !== "ja" &&
+    place.originalName &&
+    place.originalName !== place.name
+  ) {
+
+    originalElement.textContent =
+      tr("original") + place.originalName;
+
+    originalElement.style.display = "block";
+
+  } else {
+
+    originalElement.textContent = "";
+    originalElement.style.display = "none";
+
+  }
+
+  document.getElementById("detailGenre").textContent =
+    place.genre;
+
+  document.getElementById("detailComment").textContent =
+    place.comment;
+
+  document.getElementById("detailToilet").textContent =
+    place.toilet;
+
+  document.getElementById("detailHours").textContent =
+    place.hours;
+
+  const photo =
+    document.getElementById("detailPhoto");
+
+  if (
+    place.photo &&
+    /^https?:\/\//i.test(String(place.photo).trim())
+  ) {
+
+    photo.src = String(place.photo).trim();
+    photo.style.display = "block";
+
+  } else {
+
+    photo.removeAttribute("src");
+    photo.style.display = "none";
+
+  }
+
+  updateWalkTime();
+
+  getWalkingRoute(place);
+
+  if (window.innerWidth <= 700) {
+
+    panel.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+  }
+
+}
+
+
+/* ==================================
+   詳細パネルを閉じる
+================================== */
+
+function closeDetail() {
+
+  selectedPlace = null;
+
+  clearRoute();
+
+  document.getElementById("detailPanel").style.display =
+    "none";
+
+}
+
+
+/* ==================================
+   徒歩時間の概算
+================================== */
+
+function updateWalkTime() {
+
+  const walkElement =
+    document.getElementById("detailWalkTime");
+
+  const distanceElement =
+    document.getElementById("walkDistance");
+
+  if (!selectedPlace) {
+    return;
+  }
+
+  if (!lastPosition) {
+
+    walkElement.textContent = tr("gettingGPS");
+    distanceElement.textContent = "";
+
+    return;
+
+  }
+
+  const currentLatLng = lastPosition.latlng;
+
+  const destination = L.latLng(
+    selectedPlace.lat,
+    selectedPlace.lng
+  );
+
+  const distance =
+    currentLatLng.distanceTo(destination);
+
+  if (distance < 20) {
+
+    walkElement.textContent = tr("nearby");
+
+    distanceElement.textContent =
+      tr("straight") +
+      Math.round(distance) + "m";
+
+    return;
+
+  }
+
+  const estimatedDistance = distance * 1.3;
+
+  const walkingMinutes =
+    Math.ceil(estimatedDistance / 80);
+
+  walkElement.textContent =
+    tr("walkTime") +
+    walkingMinutes +
+    tr("minutes");
+
+  distanceElement.textContent =
+    tr("straight") +
+    (distance / 1000).toFixed(2) +
+    tr("km") +
+    tr("approximate");
+
+}
+
+
+/* ==================================
+   ルートを消す
+================================== */
+
+function clearRoute() {
+
+  routeRequestId++;
+
+  routeLayer.clearLayers();
+
+  pendingRouteCoordinates = null;
+
+  routeRequestPendingForGPS = false;
+
+  document.getElementById("routeStatus").textContent =
+    tr("selectDestination");
+
+  document.getElementById("routeDistance").textContent = "";
+
+  document.getElementById("routeDuration").textContent = "";
+
+  document.getElementById("showRouteButton").style.display =
+    "none";
+
+}
+
+
+/* ==================================
+   徒歩ルート取得
+   ※この時点では地図に表示しない
+================================== */
+
+async function getWalkingRoute(place) {
+
+  clearRoute();
+
+  if (!lastPosition) {
+
+    routeRequestPendingForGPS = true;
+
+    document.getElementById("routeStatus").textContent =
+      tr("gettingGPS");
+
+    return;
+
+  }
+
+  const requestId = routeRequestId;
+
+  const start = lastPosition.latlng;
+
+  const end = L.latLng(
+    place.lat,
+    place.lng
+  );
+
+  document.getElementById("routeStatus").textContent =
+    tr("walkSearching");
+
+  try {
+
+    const url =
+      "https://routing.openstreetmap.de/routed-foot/route/v1/driving/" +
+      start.lng + "," + start.lat + ";" +
+      end.lng + "," + end.lat +
+      "?overview=full&geometries=geojson";
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      throw new Error(tr("routeFailed"));
+    }
+
+    const data = await response.json();
+
+    // 別の場所を選択していたら古い結果を使わない
+    if (
+      requestId !== routeRequestId ||
+      selectedPlace !== place
+    ) {
+      return;
+    }
+
+    if (
+      data.code !== "Ok" ||
+      !data.routes ||
+      data.routes.length === 0
+    ) {
+      throw new Error(tr("routeMissing"));
+    }
+
+    const route = data.routes[0];
+
+    const routeCoordinates =
+      route.geometry.coordinates.map(function(point) {
+        return [point[1], point[0]];
+      });
+
+    // 座標だけ保存して、まだ地図には描かない
+    pendingRouteCoordinates = routeCoordinates;
+
+    // ルートが見つかったらボタンを表示
+    document.getElementById("showRouteButton").style.display =
+      "block";
+
+    const distanceKm = route.distance / 1000;
+
+    const durationMinutes =
+      Math.ceil(route.duration / 60);
+
+    document.getElementById("routeStatus").textContent =
+      tr("routeFound");
+
+    document.getElementById("routeDistance").textContent =
+      tr("distance") +
+      distanceKm.toFixed(2) +
+      tr("km");
+
+    document.getElementById("routeDuration").textContent =
+      tr("walkTime") +
+      durationMinutes +
+      tr("minutes");
+
+    document.getElementById("detailWalkTime").textContent =
+      tr("walkTime") +
+      durationMinutes +
+      tr("minutes");
+
+    document.getElementById("walkDistance").textContent =
+      tr("roadDistance") +
+      distanceKm.toFixed(2) +
+      tr("km");
+
+  } catch (error) {
+
+    if (
+      requestId !== routeRequestId ||
+      selectedPlace !== place
+    ) {
+      return;
+    }
+
+    pendingRouteCoordinates = null;
+
+    document.getElementById("showRouteButton").style.display =
+      "none";
+
+    document.getElementById("routeStatus").textContent =
+      tr("routeFailed");
+
+    document.getElementById("routeDistance").textContent =
+      error.message;
+
+  }
+
+}
+
+
+/* ==================================
+   ボタンを押したときだけルート表示
+================================== */
+
+function showRoute() {
+
+  if (
+    !pendingRouteCoordinates ||
+    !selectedPlace
+  ) {
+    return;
+  }
+
+  // 古いルートを消す
+  routeLayer.clearLayers();
+
+  // 保存していた座標からルートを描く
+  const routeLine = L.polyline(
+    pendingRouteCoordinates,
+    {
+      color: "#1677ff",
+      weight: 6,
+      opacity: 0.85
+    }
+  ).addTo(routeLayer);
+
+  // ルート全体が見えるようにする
+  map.fitBounds(routeLine.getBounds(), {
+    padding: [45, 45]
+  });
+
+}
+
+
+/* ==================================
+   GPS開始
+================================== */
+
+function startGPS() {
+
+  if (!navigator.geolocation) {
+
+    document.getElementById("status").textContent =
+      tr("gpsUnsupported");
+
+    return;
+
+  }
+
+  navigator.geolocation.watchPosition(
+
+    function(position) {
+
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+      const accuracy = position.coords.accuracy;
+
+      const latlng = L.latLng(lat, lng);
+
+      lastPosition = {
+        latlng: latlng,
+        accuracy: accuracy
+      };
+
+      // 現在地マーカー
+      if (!currentLocationMarker) {
+
+        currentLocationMarker = L.marker(
+          latlng,
+          { icon: currentLocationIcon }
+        ).addTo(map);
+
+      } else {
+
+        currentLocationMarker.setLatLng(latlng);
+
+      }
+
+      // GPSの薄い青色の精度円
+      if (!currentLocationCircle) {
+
+        currentLocationCircle = L.circle(
+          latlng,
+          {
+            radius: accuracy,
+            color: "#2878ff",
+            fillColor: "#80b5ff",
+            fillOpacity: 0.15,
+            weight: 1
+          }
+        ).addTo(map);
+
+      } else {
+
+        currentLocationCircle.setLatLng(latlng);
+        currentLocationCircle.setRadius(accuracy);
+
+      }
+
+      // 最初のGPS取得時だけ現在地へ移動
+      if (!hasSetCurrentLocation) {
+
+        map.setView(latlng, 16);
+
+        hasSetCurrentLocation = true;
+
+      }
+
+      updateNearbyPlaces();
+
+      updateWalkTime();
+
+      // GPS取得待ちだった場合、ルート検索
+      if (
+        selectedPlace &&
+        routeRequestPendingForGPS
+      ) {
+
+        getWalkingRoute(selectedPlace);
+
+      }
+
+    },
+
+    function(error) {
+
+      let message = tr("gpsFailed");
+
+      if (error.code === 1) {
+        message = tr("gpsDenied");
+      } else if (error.code === 2) {
+        message = tr("gpsUnavailable");
+      } else if (error.code === 3) {
+        message = tr("gpsTimeout");
+      }
+
+      document.getElementById("status").textContent =
+        message;
+
+      if (selectedPlace) {
+
+        document.getElementById("detailWalkTime").textContent =
+          message;
+
+        document.getElementById("routeStatus").textContent =
+          message;
+
+      }
+
+    },
+
+    {
+      enableHighAccuracy: true,
+      maximumAge: 5000,
+      timeout: 15000
+    }
+
+  );
+
+}
+
+
+/* ==================================
+   Enterキーで検索
+================================== */
+
+document.getElementById("searchInput")
+  .addEventListener("keydown", function(event) {
+
+    if (event.key === "Enter") {
+      searchPlaces();
+    }
+
+  });
+
+
+/* ==================================
+   起動
+================================== */
+
+updateInterface();
+
+loadData();
+
+startGPS();
+
+</script>
+
+</body>
+</html>
